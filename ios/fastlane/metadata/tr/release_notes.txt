@@ -1,3 +1,7 @@
-Düzeltme: Bazı telefonlarda Canlı Ayarlar panelindeki “Tamam” butonu ekranın altında kalıp tıklanamıyordu. Panel artık kayıyor ve buton her zaman altta sabit duruyor.
-
-Ayrıca küçük ekranlarda ve büyük sistem yazı tipinde oyun ekranı ile süre seçici düzgün sığıyor.
+2.3 sürümünde yenilikler
+• Hızlı Ayar: yaygın kulüp ve turnuva süreleri tek dokunuşla
+• Her zaman sistemi için son ayarların hatırlanır
+• Oyun sırasında ekran açık kalır
+• Daha doğru saat: uygulama kısa süre arka plana geçse bile süre tam ölçülür
+• Byo-yomi hakları artık tam ayarlandığı kadar sürer
+• Son 10 saniyede kırmızı uyarı, byo-yomi başlarken ve hak giderken titreşim, belirgin “son hak” etiketi

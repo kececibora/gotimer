@@ -1,0 +1,7 @@
+2.3 sürümünde yenilikler
+• Hızlı Ayar: yaygın kulüp ve turnuva süreleri tek dokunuşla
+• Her zaman sistemi için son ayarların hatırlanır
+• Oyun sırasında ekran açık kalır
+• Daha doğru saat: uygulama kısa süre arka plana geçse bile süre tam ölçülür
+• Byo-yomi hakları artık tam ayarlandığı kadar sürer
+• Son 10 saniyede kırmızı uyarı, byo-yomi başlarken ve hak giderken titreşim, belirgin “son hak” etiketi

@@ -11,6 +11,9 @@ SISTEMI DI TEMPO
 FUNZIONI
 • Display grande e leggibile, adatto ai tornei
 • Tocca il tuo lato dello schermo per passare il turno
+• Impostazione rapida — i tempi più comuni da club e torneo con un tocco; le ultime impostazioni vengono ricordate
+• Lo schermo resta acceso durante la partita, e l’orologio resta preciso anche se l’app va brevemente in background
+• Avviso rosso negli ultimi secondi, vibrazione all’inizio del byo-yomi e a ogni periodo usato
 • Byo-yomi che si azzera correttamente a ogni mossa
 • Impostazioni separate per Nero e Bianco
 • Conto alla rovescia sonoro negli ultimi secondi

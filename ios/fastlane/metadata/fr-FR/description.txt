@@ -11,6 +11,9 @@ SYSTÈMES DE TEMPS
 FONCTIONS
 • Affichage grand et lisible, adapté aux tournois
 • Touchez votre côté de l'écran pour passer le tour
+• Réglage rapide — les cadences de club et de tournoi courantes en un geste ; vos derniers réglages sont mémorisés
+• L’écran reste allumé pendant la partie, et la pendule reste précise même si l’app passe brièvement en arrière-plan
+• Alerte rouge dans les dernières secondes, vibration au début du byo-yomi et à chaque période utilisée
 • Byo-yomi réinitialisé correctement à chaque coup
 • Réglages séparés pour Noir et Blanc
 • Décompte sonore dans les dernières secondes

@@ -1,0 +1,7 @@
+Novità della 2.3
+• Impostazione rapida: i tempi più comuni con un tocco
+• Le ultime impostazioni vengono ricordate per ogni sistema
+• Lo schermo resta acceso durante la partita
+• Orologio più preciso, anche se l’app va brevemente in background
+• I periodi di byo-yomi ora durano esattamente quanto impostato
+• Avviso rosso negli ultimi 10 secondi, vibrazione all’inizio del byo-yomi e a ogni periodo usato, indicazione «ultimo periodo»

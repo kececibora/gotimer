@@ -1,3 +1,7 @@
-Fixed: on some phones the “OK” button in Live Settings was cut off below the screen and could not be tapped. The panel now scrolls and OK stays pinned at the bottom.
-
-The clock screen and the time pickers also fit correctly on small screens and with large system font sizes.
+What’s new in 2.3
+• Quick Setup: common club and tournament times in one tap
+• Your last settings are remembered for each time system
+• The screen stays on during a game
+• More accurate clock, even if the app is briefly in the background
+• Byo-yomi periods now last exactly as long as set
+• Red warning in the final 10 seconds, vibration when byo-yomi starts or a period is used, and a clear “last period” label

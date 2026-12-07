@@ -31,6 +31,7 @@ class AppStrings {
       'japanByoCount': 'Japon Byoyomi Hakkı (Adet)',
 
       'btnStart': 'Başlat',
+      'quickSetup': 'Hızlı Ayar',
 
       'dialogPickTime': 'Süre Seç',
       'dialogPick': 'Seç',
@@ -46,6 +47,7 @@ class AppStrings {
       'remaining': 'Kalan',
       'settingsTitle': '{system} Ayarları',
       'timerJapanInfo': 'Byoyomi: {count} Hak | {seconds} sn',
+      'timerJapanInfoLast': 'Byoyomi: son hak | {seconds} sn',
       'timerCanadaInfo': 'Kalan Hamle: {count} | {seconds} sn',
       'unitHour': 'sa',
       'unitMinute': 'dk',
@@ -128,6 +130,7 @@ class AppStrings {
       'japanByoCount': 'Japanese Byoyomi Periods',
 
       'btnStart': 'Start',
+      'quickSetup': 'Quick Setup',
 
       'dialogPickTime': 'Pick Time',
       'dialogPick': 'Pick',
@@ -143,6 +146,7 @@ class AppStrings {
       'remaining': 'Remaining',
       'settingsTitle': '{system} Settings',
       'timerJapanInfo': 'Byoyomi: {count} periods | {seconds}s',
+      'timerJapanInfoLast': 'Byoyomi: last period | {seconds}s',
       'timerCanadaInfo': 'Moves left: {count} | {seconds}s',
       'unitHour': 'h',
       'unitMinute': 'm',
@@ -220,6 +224,7 @@ class AppStrings {
       'japanByoCount': '秒読み回数',
 
       'btnStart': '開始',
+      'quickSetup': 'クイック設定',
 
       'dialogPickTime': '時間を選択',
       'dialogPick': '選択',
@@ -235,6 +240,7 @@ class AppStrings {
       'remaining': '残り',
       'settingsTitle': '{system} 設定',
       'timerJapanInfo': '秒読み: {count} 回 | {seconds} 秒',
+      'timerJapanInfoLast': '秒読み: 最後の1回 | {seconds} 秒',
       'timerCanadaInfo': '残り手数: {count} | {seconds} 秒',
       'unitHour': '時間',
       'unitMinute': '分',
@@ -274,6 +280,7 @@ class AppStrings {
       'japanByoCount': '초읽기 횟수',
 
       'btnStart': '시작',
+      'quickSetup': '빠른 설정',
 
       'dialogPickTime': '시간 선택',
       'dialogPick': '선택',
@@ -289,6 +296,7 @@ class AppStrings {
       'remaining': '남은',
       'settingsTitle': '{system} 설정',
       'timerJapanInfo': '초읽기: {count}회 | {seconds}초',
+      'timerJapanInfoLast': '초읽기: 마지막 1회 | {seconds}초',
       'timerCanadaInfo': '남은 수: {count} | {seconds}초',
       'unitHour': '시간',
       'unitMinute': '분',
@@ -328,6 +336,7 @@ class AppStrings {
       'japanByoCount': '读秒次数',
 
       'btnStart': '开始',
+      'quickSetup': '快速设置',
 
       'dialogPickTime': '选择时间',
       'dialogPick': '选择',
@@ -343,6 +352,7 @@ class AppStrings {
       'remaining': '剩余',
       'settingsTitle': '{system} 设置',
       'timerJapanInfo': '读秒：{count} 次 | {seconds} 秒',
+      'timerJapanInfoLast': '读秒：最后 1 次 | {seconds} 秒',
       'timerCanadaInfo': '剩余手数：{count} | {seconds} 秒',
       'unitHour': '时',
       'unitMinute': '分',
@@ -381,6 +391,7 @@ class AppStrings {
       'japanByoCount': 'Japanische Byoyomi-Perioden',
 
       'btnStart': 'Start',
+      'quickSetup': 'Schnellauswahl',
 
       'dialogPickTime': 'Zeit wählen',
       'dialogPick': 'Wählen',
@@ -396,6 +407,7 @@ class AppStrings {
       'remaining': 'Verbleibend',
       'settingsTitle': '{system}-Einstellungen',
       'timerJapanInfo': 'Byoyomi: {count} Perioden | {seconds}s',
+      'timerJapanInfoLast': 'Byoyomi: letzte Periode | {seconds}s',
       'timerCanadaInfo': 'Verbleibende Züge: {count} | {seconds}s',
       'unitHour': 'Std',
       'unitMinute': 'Min',
@@ -470,6 +482,7 @@ class AppStrings {
       'japanByoCount': 'Périodes de byoyomi',
 
       'btnStart': 'Démarrer',
+      'quickSetup': 'Réglage rapide',
 
       'dialogPickTime': 'Choisir le temps',
       'dialogPick': 'Choisir',
@@ -485,6 +498,7 @@ class AppStrings {
       'remaining': 'Restant',
       'settingsTitle': 'Réglages {system}',
       'timerJapanInfo': 'Byoyomi : {count} périodes | {seconds}s',
+      'timerJapanInfoLast': 'Byoyomi : dernière période | {seconds}s',
       'timerCanadaInfo': 'Coups restants : {count} | {seconds}s',
       'unitHour': 'h',
       'unitMinute': 'min',
@@ -557,6 +571,7 @@ class AppStrings {
       'japanByoCount': 'Períodos de byoyomi',
 
       'btnStart': 'Iniciar',
+      'quickSetup': 'Ajuste rápido',
 
       'dialogPickTime': 'Elegir tiempo',
       'dialogPick': 'Elegir',
@@ -572,6 +587,7 @@ class AppStrings {
       'remaining': 'Restante',
       'settingsTitle': 'Ajustes de {system}',
       'timerJapanInfo': 'Byoyomi: {count} periodos | {seconds}s',
+      'timerJapanInfoLast': 'Byoyomi: último periodo | {seconds}s',
       'timerCanadaInfo': 'Movimientos restantes: {count} | {seconds}s',
       'unitHour': 'h',
       'unitMinute': 'min',
@@ -652,6 +668,7 @@ class AppStrings {
       'japanByoCount': 'Periodi di byoyomi',
 
       'btnStart': 'Avvia',
+      'quickSetup': 'Impostazione rapida',
 
       'dialogPickTime': 'Seleziona tempo',
       'dialogPick': 'Seleziona',
@@ -667,6 +684,7 @@ class AppStrings {
       'remaining': 'Rimanente',
       'settingsTitle': 'Impostazioni {system}',
       'timerJapanInfo': 'Byoyomi: {count} periodi | {seconds}s',
+      'timerJapanInfoLast': 'Byoyomi: ultimo periodo | {seconds}s',
       'timerCanadaInfo': 'Mosse rimanenti: {count} | {seconds}s',
       'unitHour': 'h',
       'unitMinute': 'min',
@@ -740,6 +758,7 @@ class AppStrings {
       'canadaMoveCount': 'Число ходов (канадское бёёми)',
       'japanByoCount': 'Периоды японского бёёми',
       'btnStart': 'Старт',
+      'quickSetup': 'Быстрая настройка',
       'dialogPickTime': 'Выбор времени',
       'dialogPick': 'Выбрать',
       'cancel': 'Отмена',
@@ -753,6 +772,7 @@ class AppStrings {
       'remaining': 'Осталось',
       'settingsTitle': 'Настройки: {system}',
       'timerJapanInfo': 'Бёёми: {count} периодов | {seconds}с',
+      'timerJapanInfoLast': 'Бёёми: последний период | {seconds}с',
       'timerCanadaInfo': 'Осталось ходов: {count} | {seconds}с',
       'unitHour': 'ч',
       'unitMinute': 'м',
@@ -808,6 +828,7 @@ class AppStrings {
       'canadaMoveCount': 'จำนวนตาเดิน (เบียวโยมิแคนาดา)',
       'japanByoCount': 'จำนวนช่วงเบียวโยมิญี่ปุ่น',
       'btnStart': 'เริ่ม',
+      'quickSetup': 'ตั้งค่าด่วน',
       'dialogPickTime': 'เลือกเวลา',
       'dialogPick': 'เลือก',
       'cancel': 'ยกเลิก',
@@ -821,6 +842,7 @@ class AppStrings {
       'remaining': 'คงเหลือ',
       'settingsTitle': 'ตั้งค่า {system}',
       'timerJapanInfo': 'เบียวโยมิ: {count} ช่วง | {seconds} วิ',
+      'timerJapanInfoLast': 'เบียวโยมิ: ช่วงสุดท้าย | {seconds} วิ',
       'timerCanadaInfo': 'ตาที่เหลือ: {count} | {seconds} วิ',
       'unitHour': 'ชม.',
       'unitMinute': 'นาที',

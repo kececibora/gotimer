@@ -1,3 +1,7 @@
-Correction : sur certains téléphones, le bouton « OK » des Réglages en direct était coupé et impossible à toucher. Le panneau défile désormais et OK reste fixé en bas.
-
-L’écran de l’horloge et les sélecteurs de temps s’adaptent aussi aux petits écrans et aux grandes polices système.
+Nouveautés de la 2.3
+• Réglage rapide : les cadences courantes en un geste
+• Vos derniers réglages sont mémorisés pour chaque système
+• L’écran reste allumé pendant la partie
+• Pendule plus précise, même si l’app passe brièvement en arrière-plan
+• Les périodes de byo-yomi durent désormais exactement le temps choisi
+• Alerte rouge dans les 10 dernières secondes, vibration au début du byo-yomi et à chaque période utilisée, mention « dernière période »

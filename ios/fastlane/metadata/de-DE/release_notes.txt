@@ -1,3 +1,7 @@
-Behoben: Auf einigen Telefonen war die Schaltfläche „OK“ in den Live-Einstellungen abgeschnitten und ließ sich nicht antippen. Das Panel scrollt jetzt und OK bleibt unten fixiert.
-
-Auch die Uhrenanzeige und die Zeitauswahl passen nun auf kleine Bildschirme und bei großer Systemschrift.
+Neu in 2.3
+• Schnellauswahl: gängige Vereins- und Turnierzeiten mit einem Tipp
+• Die letzten Einstellungen werden je Zeitsystem gespeichert
+• Der Bildschirm bleibt während der Partie an
+• Genauere Uhr, auch wenn die App kurz im Hintergrund ist
+• Byo-Yomi-Perioden dauern jetzt genau so lange wie eingestellt
+• Rote Warnung in den letzten 10 Sekunden, Vibration bei Byo-Yomi-Beginn und verbrauchter Periode, deutliche Anzeige „letzte Periode“

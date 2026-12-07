@@ -4,14 +4,17 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gotimer/services/timer_settings_store.dart';
 import 'package:gotimer/translate/translate.dart';
 import 'package:gotimer/view/help_page.dart';
 import 'package:gotimer/view/info_page.dart';
 import 'package:gotimer/widgets/background_widget.dart';
 import 'package:gotimer/widgets/change_lang_widgets.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'ui/app_colors.dart';
 import 'ui/app_dimens.dart';
@@ -29,6 +32,10 @@ void main() async {
 
   runApp(const GoTimerApp());
 }
+
+/// Ana ekranda gösterilen sürüm. pubspec.yaml ile aynı olmalı
+/// (test/version_test.dart denetler).
+const kAppVersion = '2.3.0';
 
 class TimeSystemIds {
   static const byoyomi = 'byoyomi';
@@ -187,7 +194,7 @@ class WarmTimeSystemScreen extends StatelessWidget {
                               children: [
                                 InfoButton(languageCode: lang),
                                 Text(
-                                  'v.2.2.0',
+                                  'v.$kAppVersion',
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: AppColors.textSecondary.withValues(
@@ -307,12 +314,26 @@ class TimerScreen extends StatefulWidget {
   State<TimerScreen> createState() => _TimerScreenState();
 }
 
-class _TimerScreenState extends State<TimerScreen> {
+class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   AudioPlayer? _beepPlayer;
   bool _assetBeepReady = false;
   Timer? _timer;
   bool _isRunning = false;
   bool _isBlackTurn = true;
+
+  // ⏱ Gerçek zamanlı sayım: süre, saniye tikleri sayılarak değil, duvar
+  // saatinden (clock.now) ölçülen geçen süreyle düşülür. Ekran kilitlenip
+  // uygulama askıya alınsa da saat donmaz; geri dönünce geçen süre toplu
+  // düşülür. Her oyuncunun saniyeden artan kesri (ms) kendi hesabında
+  // taşınır, hamle yapınca kaybolmaz.
+  static const _syncInterval = Duration(milliseconds: 100);
+  DateTime? _lastSync;
+  int _blackCarryMs = 0;
+  int _whiteCarryMs = 0;
+
+  // Tik sırasında oluşan olaylar (titreşim için); _syncClock sonunda işlenir.
+  bool _enteredOvertimeEvent = false;
+  bool _periodLostEvent = false;
 
   late int _blackMainTime;
   late int _blackByoyomiRemaining;
@@ -338,6 +359,7 @@ class _TimerScreenState extends State<TimerScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initBeepPlayer();
     _blackMainTime = widget.blackMainTime;
     _whiteMainTime = widget.whiteMainTime;
@@ -431,10 +453,26 @@ class _TimerScreenState extends State<TimerScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controlsAutoHideTimer?.cancel();
     _timer?.cancel();
+    _setKeepScreenOn(false);
     _beepPlayer?.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Arka plandan dönünce (ekran kilidi, telefon görüşmesi…) geçen süreyi
+    // hemen düş; saat gerçek bir maç saati gibi arka planda da işler.
+    if (state == AppLifecycleState.resumed) _syncClock();
+  }
+
+  /// Oyun akarken ekran kapanmasın. Eklenti yoksa (test, masaüstü) sessizce geç.
+  Future<void> _setKeepScreenOn(bool on) async {
+    try {
+      await WakelockPlus.toggle(enable: on);
+    } catch (_) {}
   }
 
   Future<void> _initBeepPlayer() async {
@@ -504,15 +542,58 @@ class _TimerScreenState extends State<TimerScreen> {
   }
 
   void _createTimer() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      setState(() {
-        if (_isBlackTurn) {
-          _tickBlack();
-        } else {
-          _tickWhite();
-        }
-      });
+    _timer?.cancel();
+    _lastSync = clock.now();
+    _timer = Timer.periodic(_syncInterval, (_) => _syncClock());
+  }
+
+  /// Son senkrondan bu yana gerçekten geçen süreyi sıradaki oyuncudan düşer.
+  /// Periyodik zamanlayıcı, hamle, duraklatma ve uygulamaya geri dönüş
+  /// anlarında çağrılır. Uygulama askıdayken birikmiş süre tek seferde işlenir.
+  void _syncClock() {
+    if (!_isRunning || _gameEnded) return;
+    final now = clock.now();
+    final last = _lastSync ?? now;
+    _lastSync = now;
+    final delta = now.difference(last).inMilliseconds;
+    if (delta <= 0) return; // saat geri alındıysa hiçbir şey düşme
+
+    final black = _isBlackTurn;
+    var carry = (black ? _blackCarryMs : _whiteCarryMs) + delta;
+    final ticks = carry ~/ 1000;
+    carry -= ticks * 1000;
+    if (black) {
+      _blackCarryMs = carry;
+    } else {
+      _whiteCarryMs = carry;
+    }
+    if (ticks == 0) return;
+
+    _enteredOvertimeEvent = false;
+    _periodLostEvent = false;
+    setState(() {
+      for (var i = 0; i < ticks && !_gameEnded; i++) {
+        // Toplu düşüşte (arka plandan dönüş) yalnız son saniye bip'ler.
+        _tick(black, allowBeep: i == ticks - 1);
+      }
     });
+
+    if (_gameEnded) return;
+    if (_periodLostEvent) {
+      _buzz(strong: true);
+    } else if (_enteredOvertimeEvent) {
+      _buzz(strong: false);
+    }
+  }
+
+  Future<void> _buzz({required bool strong}) async {
+    try {
+      if (strong) {
+        await HapticFeedback.vibrate();
+      } else {
+        await HapticFeedback.heavyImpact();
+      }
+    } catch (_) {}
   }
 
   void _startTimer() {
@@ -520,6 +601,7 @@ class _TimerScreenState extends State<TimerScreen> {
     if (_soundOn) _playBeep();
     _createTimer();
     setState(() => _isRunning = true);
+    _setKeepScreenOn(true);
 
     // ✅ Sayaç başladı -> kontrol bar gizlensin
     _hideControls();
@@ -527,7 +609,10 @@ class _TimerScreenState extends State<TimerScreen> {
 
   void _pauseTimer() {
     if (!_isRunning) return;
+    _syncClock(); // duraklatma anına kadar geçen süreyi düş
     _timer?.cancel();
+    _setKeepScreenOn(false);
+    if (_gameEnded) return;
     setState(() => _isRunning = false);
 
     // ✅ Durunca kontrol bar görünsün
@@ -536,86 +621,63 @@ class _TimerScreenState extends State<TimerScreen> {
 
   void _toggleRunPause() => _isRunning ? _pauseTimer() : _startTimer();
 
-  void _tickBlack() {
-    final currentPhaseRemaining = _blackMainTime > 0
-        ? _blackMainTime
-        : _blackByoyomiRemaining;
+  /// Sıradaki oyuncunun süresinden tam bir saniye düşer.
+  ///
+  /// Süre 0'a indiği anda sonucu uygulanır (gerçek maç saatlerindeki gibi):
+  /// ana süre biterse byoyomi/blok başlar ya da (Basit/Fischer) oyun biter;
+  /// Japon byoyomi'de periyot 0'a inerse bir hak düşer, son hak da biterse
+  /// oyun biter. Eskiden 00:00 bir saniye daha ekranda kalıyor, her periyot
+  /// fiilen X+1 saniye sürüyordu.
+  void _tick(bool black, {bool allowBeep = true}) {
+    final byoFull = black ? widget.blackByoyomi : widget.whiteByoyomi;
+    var main = black ? _blackMainTime : _whiteMainTime;
+    var rem = black ? _blackByoyomiRemaining : _whiteByoyomiRemaining;
+    var count = black ? _blackByoyomiCount : _whiteByoyomiCount;
 
-    if (_soundOn && currentPhaseRemaining >= 1 && currentPhaseRemaining <= 10) {
+    final phaseRemaining = main > 0 ? main : rem;
+    if (allowBeep && _soundOn && phaseRemaining >= 1 && phaseRemaining <= 10) {
       _playBeep();
     }
 
-    if (_blackMainTime > 0) {
-      _blackMainTime--;
-      return;
-    }
-
-    // Fischer'da (Basit gibi) ana süre biterse oyun biter; ayrı periyot yok.
-    if (_isSimple || _isFischer) {
-      _endGame('settingsWhite');
-      return;
-    }
-
-    if (widget.timeSystem == TimeSystemIds.canada) {
-      if (_blackByoyomiRemaining > 0) {
-        _blackByoyomiRemaining--;
-      } else {
-        _endGame('settingsWhite');
+    var timedOut = false;
+    if (main > 0) {
+      main--;
+      if (main == 0) {
+        if (_isSimple || _isFischer || byoFull <= 0) {
+          timedOut = true; // ek süre yok
+        } else {
+          _enteredOvertimeEvent = true;
+        }
       }
-      return;
-    }
-
-    if (_blackByoyomiRemaining > 0) {
-      _blackByoyomiRemaining--;
-    } else if (_blackByoyomiCount > 1) {
-      // Mevcut periyot doldu → sonraki periyoda geç (hak içinde bulunulan dahil sayılır)
-      _blackByoyomiCount--;
-      _blackByoyomiRemaining = widget.blackByoyomi;
+    } else if (_isSimple || _isFischer) {
+      timedOut = true;
+    } else if (widget.timeSystem == TimeSystemIds.canada) {
+      if (rem > 0) rem--;
+      if (rem <= 0) timedOut = true;
     } else {
-      // Son periyot da doldu → süre aşımı
-      _endGame('settingsWhite');
-    }
-  }
-
-  void _tickWhite() {
-    final currentPhaseRemaining = _whiteMainTime > 0
-        ? _whiteMainTime
-        : _whiteByoyomiRemaining;
-
-    if (_soundOn && currentPhaseRemaining >= 1 && currentPhaseRemaining <= 10) {
-      _playBeep();
-    }
-
-    if (_whiteMainTime > 0) {
-      _whiteMainTime--;
-      return;
-    }
-
-    // Fischer'da (Basit gibi) ana süre biterse oyun biter; ayrı periyot yok.
-    if (_isSimple || _isFischer) {
-      _endGame('settingsBlack');
-      return;
-    }
-
-    if (widget.timeSystem == TimeSystemIds.canada) {
-      if (_whiteByoyomiRemaining > 0) {
-        _whiteByoyomiRemaining--;
-      } else {
-        _endGame('settingsBlack');
+      if (rem > 0) rem--;
+      if (rem <= 0) {
+        if (count > 1) {
+          // Periyot doldu → sonraki periyot (hak içinde bulunulan dahil sayılır)
+          count--;
+          rem = byoFull;
+          _periodLostEvent = true;
+        } else {
+          timedOut = true; // son periyot da doldu
+        }
       }
-      return;
     }
 
-    if (_whiteByoyomiRemaining > 0) {
-      _whiteByoyomiRemaining--;
-    } else if (_whiteByoyomiCount > 1) {
-      // Mevcut periyot doldu → sonraki periyoda geç (hak içinde bulunulan dahil sayılır)
-      _whiteByoyomiCount--;
-      _whiteByoyomiRemaining = widget.whiteByoyomi;
+    if (black) {
+      _blackMainTime = main;
+      _blackByoyomiRemaining = rem;
+      _blackByoyomiCount = count;
     } else {
-      // Son periyot da doldu → süre aşımı
-      _endGame('settingsBlack');
+      _whiteMainTime = main;
+      _whiteByoyomiRemaining = rem;
+      _whiteByoyomiCount = count;
     }
+    if (timedOut) _endGame(black ? 'settingsWhite' : 'settingsBlack');
   }
 
   void _endGame(String winnerKey) {
@@ -623,12 +685,15 @@ class _TimerScreenState extends State<TimerScreen> {
     _isRunning = false;
     _gameEnded = true;
     _winnerKey = winnerKey;
+    _setKeepScreenOn(false);
   }
 
   void _passTurn() {
     if (_gameEnded || !_isRunning) return;
 
-    if (_isRunning) _timer?.cancel();
+    // Hamle anına kadar geçen süreyi düş; bu sırada süre bittiyse hamle sayılmaz.
+    _syncClock();
+    if (_gameEnded) return;
 
     setState(() {
       if (_isBlackTurn) {
@@ -645,10 +710,12 @@ class _TimerScreenState extends State<TimerScreen> {
             if (_blackByoyomiCount <= 0) {
               _blackByoyomiCount = widget.blackByoyomiCount;
               _blackByoyomiRemaining = widget.blackByoyomi;
+              _blackCarryMs = 0;
             }
           } else if (widget.timeSystem == TimeSystemIds.byoyomi) {
             // 🔁 Japon byoyomi: hamle zamanında yapıldı → süre tazelenir, hak korunur
             _blackByoyomiRemaining = widget.blackByoyomi;
+            _blackCarryMs = 0;
           }
         }
       } else {
@@ -665,18 +732,18 @@ class _TimerScreenState extends State<TimerScreen> {
             if (_whiteByoyomiCount <= 0) {
               _whiteByoyomiCount = widget.whiteByoyomiCount;
               _whiteByoyomiRemaining = widget.whiteByoyomi;
+              _whiteCarryMs = 0;
             }
           } else if (widget.timeSystem == TimeSystemIds.byoyomi) {
             // 🔁 Japon byoyomi: hamle zamanında yapıldı → süre tazelenir, hak korunur
             _whiteByoyomiRemaining = widget.whiteByoyomi;
+            _whiteCarryMs = 0;
           }
         }
       }
 
       _isBlackTurn = !_isBlackTurn;
     });
-
-    if (_isRunning) _createTimer();
   }
 
   void _toggleSound() {
@@ -726,21 +793,27 @@ class _TimerScreenState extends State<TimerScreen> {
           return Container(
             margin: const EdgeInsets.symmetric(vertical: 6),
             decoration: FantasyDecorations.panel(),
-            child: ListTile(
-              onTap: onTap,
-              title: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.parchment,
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                onTap: onTap,
+                title: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.parchment,
+                  ),
                 ),
+                subtitle: Text(
+                  _formatHmsFromSeconds(seconds),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                trailing: Icon(Icons.edit_outlined, color: AppColors.brass),
               ),
-              subtitle: Text(
-                _formatHmsFromSeconds(seconds),
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              trailing: Icon(Icons.edit_outlined, color: AppColors.brass),
             ),
           );
         }
@@ -755,29 +828,35 @@ class _TimerScreenState extends State<TimerScreen> {
           return Container(
             margin: const EdgeInsets.symmetric(vertical: 6),
             decoration: FantasyDecorations.panel(),
-            child: ListTile(
-              onTap: () async {
-                final picked = await _showIntPickerLive(
-                  context: sheetContext,
-                  initial: value,
-                  min: min,
-                  max: max,
-                );
-                if (picked != null) onChanged(picked);
-              },
-              title: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.parchment,
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                onTap: () async {
+                  final picked = await _showIntPickerLive(
+                    context: sheetContext,
+                    initial: value,
+                    min: min,
+                    max: max,
+                  );
+                  if (picked != null) onChanged(picked);
+                },
+                title: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.parchment,
+                  ),
                 ),
+                subtitle: Text(
+                  '$value',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                trailing: Icon(Icons.edit_outlined, color: AppColors.brass),
               ),
-              subtitle: Text(
-                '$value',
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              trailing: Icon(Icons.edit_outlined, color: AppColors.brass),
             ),
           );
         }
@@ -1077,7 +1156,12 @@ class _TimerScreenState extends State<TimerScreen> {
                             context: sheetContext,
                             initialSeconds: _blackMainTime,
                           );
-                          if (hms != null) setState(() => _blackMainTime = hms);
+                          if (hms != null) {
+                            setState(() {
+                              _blackMainTime = hms;
+                              _blackCarryMs = 0;
+                            });
+                          }
                         }),
                         if (!_isSimple && !_isFischer) ...[
                           timeTile(
@@ -1089,7 +1173,10 @@ class _TimerScreenState extends State<TimerScreen> {
                                 initialSeconds: _blackByoyomiRemaining,
                               );
                               if (hms != null) {
-                                setState(() => _blackByoyomiRemaining = hms);
+                                setState(() {
+                                  _blackByoyomiRemaining = hms;
+                                  _blackCarryMs = 0;
+                                });
                               }
                             },
                           ),
@@ -1122,7 +1209,12 @@ class _TimerScreenState extends State<TimerScreen> {
                             context: sheetContext,
                             initialSeconds: _whiteMainTime,
                           );
-                          if (hms != null) setState(() => _whiteMainTime = hms);
+                          if (hms != null) {
+                            setState(() {
+                              _whiteMainTime = hms;
+                              _whiteCarryMs = 0;
+                            });
+                          }
                         }),
                         if (!_isSimple && !_isFischer) ...[
                           timeTile(
@@ -1134,7 +1226,10 @@ class _TimerScreenState extends State<TimerScreen> {
                                 initialSeconds: _whiteByoyomiRemaining,
                               );
                               if (hms != null) {
-                                setState(() => _whiteByoyomiRemaining = hms);
+                                setState(() {
+                                  _whiteByoyomiRemaining = hms;
+                                  _whiteCarryMs = 0;
+                                });
                               }
                             },
                           ),
@@ -1475,6 +1570,18 @@ class _TimerScreenState extends State<TimerScreen> {
     );
     final currentDisplayTime = mainTime > 0 ? mainTime : byoyomiRemaining;
 
+    // ⚠️ Az süre uyarısı: yalnızca son evrede (ardından ek süre gelmeyen
+    // süre) ve son 10 saniyede. Ana süre bitince byoyomi gelecekse panik yok.
+    final inFinalPhase = mainTime <= 0 || _isSimple || _isFischer;
+    final isLowTime = isActive && inFinalPhase && currentDisplayTime <= 10;
+    final isLastPeriod =
+        widget.timeSystem == TimeSystemIds.byoyomi &&
+        mainTime <= 0 &&
+        byoyomiCount == 1;
+    // Koyu (siyah) zeminde okunması için daha açık bir kırmızı.
+    final dangerColor = isBlack ? const Color(0xFFE2594B) : AppColors.danger;
+    final activeGlow = isLowTime ? dangerColor : glow;
+
     String byoyomiInfo = '';
     if (_isFischer) {
       final incSec = isBlack ? widget.blackByoyomi : widget.whiteByoyomi;
@@ -1485,9 +1592,14 @@ class _TimerScreenState extends State<TimerScreen> {
     } else if (!_isSimple && byoyomiCount > 0) {
       final fixedSec = isBlack ? widget.blackByoyomi : widget.whiteByoyomi;
       if (widget.timeSystem == TimeSystemIds.byoyomi) {
-        byoyomiInfo = AppStrings.t(lang, 'timerJapanInfo')
-            .replaceFirst('{count}', '$byoyomiCount')
-            .replaceFirst('{seconds}', '$fixedSec');
+        // Son hakta "1 periods" yerine açıkça "son hak" yazılır.
+        byoyomiInfo =
+            AppStrings.t(
+                  lang,
+                  byoyomiCount == 1 ? 'timerJapanInfoLast' : 'timerJapanInfo',
+                )
+                .replaceFirst('{count}', '$byoyomiCount')
+                .replaceFirst('{seconds}', '$fixedSec');
       } else if (widget.timeSystem == TimeSystemIds.canada) {
         byoyomiInfo = AppStrings.t(lang, 'timerCanadaInfo')
             .replaceFirst('{count}', '$byoyomiCount')
@@ -1509,11 +1621,14 @@ class _TimerScreenState extends State<TimerScreen> {
               : const [Color(0xFFE5DAC3), Color(0xFFC0B08F), Color(0xFF83735A)],
           stops: const [0, 0.58, 1],
         ),
-        border: Border.all(color: isActive ? glow : chipBorder, width: 2),
+        border: Border.all(
+          color: isActive ? activeGlow : chipBorder,
+          width: isLowTime ? 3 : 2,
+        ),
         boxShadow: isActive
             ? [
                 BoxShadow(
-                  color: glow.withValues(alpha: 0.34),
+                  color: activeGlow.withValues(alpha: isLowTime ? 0.5 : 0.34),
                   blurRadius: 30,
                   spreadRadius: 2,
                   blurStyle: BlurStyle.inner,
@@ -1611,12 +1726,13 @@ class _TimerScreenState extends State<TimerScreen> {
                         const SizedBox(height: 14),
                         Text(
                           _formatTime(currentDisplayTime),
+                          key: ValueKey(isBlack ? 'black_time' : 'white_time'),
                           style: AppTextStyles.timerBig.copyWith(
-                            color: textColor,
+                            color: isLowTime ? dangerColor : textColor,
                             shadows: isActive
                                 ? [
                                     Shadow(
-                                      color: glow.withValues(alpha: 0.72),
+                                      color: activeGlow.withValues(alpha: 0.72),
                                       blurRadius: 18,
                                     ),
                                   ]
@@ -1633,12 +1749,18 @@ class _TimerScreenState extends State<TimerScreen> {
                             decoration: BoxDecoration(
                               color: chipBackground,
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: chipBorder),
+                              border: Border.all(
+                                color: isLastPeriod ? dangerColor : chipBorder,
+                                width: isLastPeriod ? 1.6 : 1,
+                              ),
                             ),
                             child: Text(
                               byoyomiInfo,
+                              key: ValueKey(
+                                isBlack ? 'black_byo_info' : 'white_byo_info',
+                              ),
                               style: AppTextStyles.byoInfo.copyWith(
-                                color: textColor,
+                                color: isLastPeriod ? dangerColor : textColor,
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -1769,6 +1891,150 @@ class _TimerSettingsScreenState extends State<TimerSettingsScreen> {
       _blackByoS = 5;
       _whiteByoS = 5;
     }
+    _loadSaved();
+  }
+
+  /// Bu zaman sistemi için son kullanılan ayarları geri getirir.
+  Future<void> _loadSaved() async {
+    final saved = await TimerSettingsStore.load(widget.timeSystem);
+    if (saved == null || !mounted) return;
+    setState(() {
+      _useDifferentSettings = saved.useDifferent;
+      _applyBlack(saved.black.mainSec, saved.black.byoSec, saved.black.count);
+      _applyWhite(saved.white.mainSec, saved.white.byoSec, saved.white.count);
+    });
+  }
+
+  // Seçiciler en fazla 9 sa 59 dk 59 sn gösterir.
+  static int _clampSec(int sec) => sec.clamp(0, 9 * 3600 + 59 * 60 + 59);
+
+  void _applyBlack(int mainSec, int byoSec, int count) {
+    final main = _clampSec(mainSec), byo = _clampSec(byoSec);
+    _blackMainH = main ~/ 3600;
+    _blackMainM = (main % 3600) ~/ 60;
+    _blackMainS = main % 60;
+    _blackByoH = byo ~/ 3600;
+    _blackByoM = (byo % 3600) ~/ 60;
+    _blackByoS = byo % 60;
+    if (count > 0) _blackByoCount = count.clamp(1, 40);
+  }
+
+  void _applyWhite(int mainSec, int byoSec, int count) {
+    final main = _clampSec(mainSec), byo = _clampSec(byoSec);
+    _whiteMainH = main ~/ 3600;
+    _whiteMainM = (main % 3600) ~/ 60;
+    _whiteMainS = main % 60;
+    _whiteByoH = byo ~/ 3600;
+    _whiteByoM = (byo % 3600) ~/ 60;
+    _whiteByoS = byo % 60;
+    if (count > 0) _whiteByoCount = count.clamp(1, 40);
+  }
+
+  void _applyPreset(TimerPreset p) {
+    setState(() {
+      _useDifferentSettings = false;
+      _applyBlack(p.mainSec, p.byoSec, p.count);
+      _applyWhite(p.mainSec, p.byoSec, p.count);
+    });
+  }
+
+  bool _matchesPreset(TimerPreset p) {
+    if (_useDifferentSettings) return false;
+    if (_toSeconds(_blackMainH, _blackMainM, _blackMainS) != p.mainSec) {
+      return false;
+    }
+    if (_isSimple) return true;
+    if (_toSeconds(_blackByoH, _blackByoM, _blackByoS) != p.byoSec) {
+      return false;
+    }
+    return _isFischer || _blackByoCount == p.count;
+  }
+
+  Widget _buildPresets(String lang) {
+    final presets = TimerPreset.bySystem[widget.timeSystem] ?? const [];
+    if (presets.isEmpty) return const SizedBox.shrink();
+    final h = AppStrings.t(lang, 'unitHour');
+    final m = AppStrings.t(lang, 'unitMinute');
+    final sec = AppStrings.t(lang, 'unitSecond');
+
+    return FantasyPanel(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.bolt_rounded, size: 20, color: AppColors.brass),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  AppStrings.t(lang, 'quickSetup'),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppColors.parchmentSoft,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < presets.length; i++)
+                _presetChip(
+                  key: ValueKey('preset_$i'),
+                  label: presets[i].label(
+                    widget.timeSystem,
+                    h: h,
+                    m: m,
+                    s: sec,
+                  ),
+                  selected: _matchesPreset(presets[i]),
+                  onTap: () => _applyPreset(presets[i]),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _presetChip({
+    required Key key,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      key: key,
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: selected
+              ? BoxDecoration(
+                  color: AppColors.brass,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.brass),
+                )
+              : FantasyDecorations.chip(accent: AppColors.brass, radius: 12),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: selected ? AppColors.ink : AppColors.parchment,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1792,42 +2058,47 @@ class _TimerSettingsScreenState extends State<TimerSettingsScreen> {
                   FantasyPanel(
                     accented: true,
                     padding: EdgeInsets.zero,
-                    child: SwitchListTile(
-                      value: _useDifferentSettings,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 3,
-                      ),
-                      onChanged: (val) {
-                        setState(() {
-                          _useDifferentSettings = val;
-                          if (val) {
-                            _whiteMainH = _blackMainH;
-                            _whiteMainM = _blackMainM;
-                            _whiteMainS = _blackMainS;
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile(
+                        value: _useDifferentSettings,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 3,
+                        ),
+                        onChanged: (val) {
+                          setState(() {
+                            _useDifferentSettings = val;
+                            if (val) {
+                              _whiteMainH = _blackMainH;
+                              _whiteMainM = _blackMainM;
+                              _whiteMainS = _blackMainS;
 
-                            _whiteByoH = _blackByoH;
-                            _whiteByoM = _blackByoM;
-                            _whiteByoS = _blackByoS;
+                              _whiteByoH = _blackByoH;
+                              _whiteByoM = _blackByoM;
+                              _whiteByoS = _blackByoS;
 
-                            _whiteByoCount = _blackByoCount;
-                          }
-                        });
-                      },
-                      secondary: Icon(
-                        Icons.tune_rounded,
-                        color: AppColors.brass,
-                      ),
-                      title: Text(
-                        AppStrings.t(lang, 'settingsDifferent'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                          color: AppColors.parchmentSoft,
+                              _whiteByoCount = _blackByoCount;
+                            }
+                          });
+                        },
+                        secondary: Icon(
+                          Icons.tune_rounded,
+                          color: AppColors.brass,
+                        ),
+                        title: Text(
+                          AppStrings.t(lang, 'settingsDifferent'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: AppColors.parchmentSoft,
+                          ),
                         ),
                       ),
                     ),
                   ),
+                  const SizedBox(height: AppDimens.gap16),
+                  _buildPresets(lang),
                   const SizedBox(height: AppDimens.gap16),
                   if (!_useDifferentSettings)
                     _buildCommonBlock(lang)
@@ -2061,6 +2332,24 @@ class _TimerSettingsScreenState extends State<TimerSettingsScreen> {
       }
     }
 
+    // Bir sonraki açılışta aynı ayarlarla başlasın.
+    TimerSettingsStore.save(
+      widget.timeSystem,
+      SavedTimerSettings(
+        useDifferent: _useDifferentSettings,
+        black: PlayerTimeSetting(
+          mainSec: blackMainSec,
+          byoSec: _toSeconds(_blackByoH, _blackByoM, _blackByoS),
+          count: _blackByoCount,
+        ),
+        white: PlayerTimeSetting(
+          mainSec: _toSeconds(_whiteMainH, _whiteMainM, _whiteMainS),
+          byoSec: _toSeconds(_whiteByoH, _whiteByoM, _whiteByoS),
+          count: _whiteByoCount,
+        ),
+      ),
+    );
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -2086,25 +2375,35 @@ class _TimerSettingsScreenState extends State<TimerSettingsScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: FantasyDecorations.panel(accented: true, accent: accent),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        title: Text(
-          label,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: AppColors.parchment,
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          onTap: onTap,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 8,
           ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: FantasyDecorations.chip(accent: accent, radius: 12),
-          child: Icon(Icons.mode_edit_outline_rounded, size: 20, color: accent),
+          title: Text(
+            label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.parchment,
+            ),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          trailing: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: FantasyDecorations.chip(accent: accent, radius: 12),
+            child: Icon(
+              Icons.mode_edit_outline_rounded,
+              size: 20,
+              color: accent,
+            ),
+          ),
         ),
       ),
     );
@@ -2119,25 +2418,31 @@ class _TimerSettingsScreenState extends State<TimerSettingsScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: FantasyDecorations.panel(accented: true, accent: accent),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        title: Text(
-          label,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: AppColors.parchment,
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          onTap: onTap,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 8,
           ),
-        ),
-        subtitle: Text(
-          '$value',
-          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: FantasyDecorations.chip(accent: accent, radius: 12),
-          child: Icon(Icons.edit_outlined, size: 20, color: accent),
+          title: Text(
+            label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.parchment,
+            ),
+          ),
+          subtitle: Text(
+            '$value',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          trailing: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: FantasyDecorations.chip(accent: accent, radius: 12),
+            child: Icon(Icons.edit_outlined, size: 20, color: accent),
+          ),
         ),
       ),
     );

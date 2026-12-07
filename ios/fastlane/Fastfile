@@ -9,7 +9,7 @@ def asc_api_key
   )
 end
 
-APP_VERSION = "2.2.1"
+APP_VERSION = "2.3.0"
 
 platform :ios do
   desc "Apple Distribution sertifikası + App Store profili oluştur/indir"

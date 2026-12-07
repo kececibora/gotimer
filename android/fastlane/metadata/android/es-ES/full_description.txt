@@ -11,6 +11,9 @@ Ya sea una partida de club, una ronda de torneo o entrenamiento en casa, el relo
 ✨ FUNCIONES
 • Pantalla grande y legible, ideal para torneos
 • Toca tu lado de la pantalla para pasar el turno
+• Ajuste rápido — los tiempos habituales de club y torneo con un toque; se recuerdan tus últimos ajustes
+• La pantalla permanece encendida durante la partida, y el reloj sigue siendo exacto aunque la app pase un momento a segundo plano
+• Aviso rojo en los últimos segundos y vibración al empezar el byo-yomi y al gastar cada periodo
 • Byo-yomi que se reinicia correctamente en cada jugada
 • Ajustes separados para Negro y Blanco
 • Cuenta atrás sonora en los últimos segundos

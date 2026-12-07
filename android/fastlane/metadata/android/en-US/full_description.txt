@@ -11,6 +11,9 @@ Whether it's a club game, a tournament round or training at home, Go Baduk Weiqi
 ✨ FEATURES
 • Large, easy-to-read tournament display
 • Tap your side of the screen to pass the turn
+• Quick Setup — one-tap presets for common club and tournament times; your last settings are remembered
+• The screen stays on during the game, and the clock stays accurate even if the app is briefly in the background
+• Red warning in the final seconds, plus vibration when byo-yomi starts or a period is used
 • Per-move byo-yomi that resets correctly, just like a real clock
 • Separate settings for Black and White
 • Sound countdown in the final seconds

@@ -1,3 +1,7 @@
-Correzione: su alcuni telefoni il pulsante “OK” nelle Impostazioni dal vivo veniva tagliato e non era toccabile. Ora il pannello scorre e OK resta fisso in basso.
-
-Anche la schermata dell’orologio e i selettori del tempo si adattano agli schermi piccoli e ai caratteri di sistema grandi.
+Novità della 2.3
+• Impostazione rapida: i tempi più comuni con un tocco
+• Le ultime impostazioni vengono ricordate per ogni sistema
+• Lo schermo resta acceso durante la partita
+• Orologio più preciso, anche se l’app va brevemente in background
+• I periodi di byo-yomi ora durano esattamente quanto impostato
+• Avviso rosso negli ultimi 10 secondi, vibrazione all’inizio del byo-yomi e a ogni periodo usato, indicazione «ultimo periodo»

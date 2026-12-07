@@ -1,0 +1,7 @@
+What’s new in 2.3
+• Quick Setup: common club and tournament times in one tap
+• Your last settings are remembered for each time system
+• The screen stays on during a game
+• More accurate clock, even if the app is briefly in the background
+• Byo-yomi periods now last exactly as long as set
+• Red warning in the final 10 seconds, vibration when byo-yomi starts or a period is used, and a clear “last period” label

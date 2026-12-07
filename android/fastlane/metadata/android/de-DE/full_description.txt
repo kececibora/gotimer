@@ -11,6 +11,9 @@ Ob Vereinspartie, Turnierrunde oder Training zu Hause: Go Baduk Weiqi Timer häl
 ✨ FUNKTIONEN
 • Große, gut lesbare Turnieranzeige
 • Eigene Bildschirmseite antippen, um den Zug zu übergeben
+• Schnellauswahl — gängige Vereins- und Turnierzeiten mit einem Tipp; deine letzten Einstellungen werden gespeichert
+• Der Bildschirm bleibt während der Partie an, und die Uhr läuft genau, auch wenn die App kurz im Hintergrund ist
+• Rote Warnung in den letzten Sekunden, Vibration beim Beginn des Byo-Yomi und bei jeder verbrauchten Periode
 • Byo-Yomi, das pro Zug korrekt zurückgesetzt wird
 • Getrennte Einstellungen für Schwarz und Weiß
 • Akustischer Countdown in den letzten Sekunden

@@ -1,7 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:clock/clock.dart';
 import 'package:gotimer/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
+
+/// Ekranı açık tutma çağrılarını kaydeden sahte eklenti.
+class _FakeWakelock extends WakelockPlusPlatformInterface {
+  final List<bool> calls = [];
+  bool get isOn => calls.isNotEmpty && calls.last;
+
+  @override
+  Future<void> toggle({required bool enable}) async => calls.add(enable);
+
+  @override
+  Future<bool> get enabled async => isOn;
+}
 
 void _setTestScreenSize(
   WidgetTester tester, {
@@ -438,11 +454,13 @@ void main() {
 
       await pressPlay(tester);
 
-      // Siyah byoyomi: 00:02 -> 00:01 -> 00:00 -> period reset (00:02), hak 2 -> 1
-      await elapseSeconds(tester, 3);
+      // Siyah byoyomi: 00:02 -> 00:01 -> (t=2'de periyot doldu) hak 2 -> 1,
+      // yeni periyot 00:02. Gerçek saatlerdeki gibi 00:00'da fazladan bir
+      // saniye beklenmez (eskiden her periyot X+1 sn sürüyordu).
+      await elapseSeconds(tester, 2);
 
       expect(find.text('00:02'), findsOneWidget);
-      expect(find.textContaining('Byoyomi: 1 periods | 2s'), findsOneWidget);
+      expect(find.textContaining('Byoyomi: last period | 2s'), findsOneWidget);
       expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
     });
 
@@ -478,33 +496,34 @@ void main() {
       expect(find.textContaining('Byoyomi: 3 periods | 10s'), findsNWidgets(2));
     });
 
-    testWidgets('Japon Byoyomi: N hak ayari tam N periyot verir (off-by-one yok)', (
-      tester,
-    ) async {
-      _setTestScreenSize(tester);
-      await pumpTimerScreen(
-        tester,
-        timeSystem: TimeSystemIds.byoyomi,
-        blackMainTime: 0,
-        whiteMainTime: 0,
-        blackByoyomi: 1,
-        whiteByoyomi: 99,
-        blackByoyomiCount: 2,
-        whiteByoyomiCount: 9,
-      );
+    testWidgets(
+      'Japon Byoyomi: N hak ayari tam N periyot verir (off-by-one yok)',
+      (tester) async {
+        _setTestScreenSize(tester);
+        await pumpTimerScreen(
+          tester,
+          timeSystem: TimeSystemIds.byoyomi,
+          blackMainTime: 0,
+          whiteMainTime: 0,
+          blackByoyomi: 1,
+          whiteByoyomi: 99,
+          blackByoyomiCount: 2,
+          whiteByoyomiCount: 9,
+        );
 
-      await pressPlay(tester);
+        await pressPlay(tester);
 
-      // 2 periyot x 1 sn: hamle yapilmazsa 2 periyot sonra (~4 sn) biter.
-      // Eski (hatali) mantik 3 periyot verir ve ~6 sn dayanirdi; 5 sn'de
-      // yeni mantik bitmis, eski mantik hala calisir olurdu.
-      await elapseSeconds(tester, 5);
+        // 2 periyot x 1 sn: hamle yapilmazsa tam 2 sn sonra biter.
+        // Eski (hatali) mantik 3 periyot verir ve ~6 sn dayanirdi; 5 sn'de
+        // yeni mantik bitmis, eski mantik hala calisir olurdu.
+        await elapseSeconds(tester, 5);
 
-      // Oyun bitti: kazanan ekrani (settingsWhite) goruntulenir -> pause ikonu yok
-      expect(find.byIcon(Icons.pause_rounded), findsNothing);
-      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
-      expect(find.text('White Won!'), findsOneWidget);
-    });
+        // Oyun bitti: kazanan ekrani (settingsWhite) goruntulenir -> pause ikonu yok
+        expect(find.byIcon(Icons.pause_rounded), findsNothing);
+        expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+        expect(find.text('White Won!'), findsOneWidget);
+      },
+    );
 
     testWidgets('Hamle sayaci artar ve sira degisir', (tester) async {
       _setTestScreenSize(tester);
@@ -720,6 +739,288 @@ void main() {
       await tapBlackArea(tester);
       await tester.pump();
       expect(find.text('00:40'), findsOneWidget);
+    });
+  });
+
+  group('⏱ Gerçek zamanlı sayım (v2.3.0)', () {
+    Future<void> pumpSimple(WidgetTester tester, {int main = 10}) =>
+        pumpTimerScreen(
+          tester,
+          timeSystem: TimeSystemIds.simple,
+          blackMainTime: main,
+          whiteMainTime: main,
+          blackByoyomi: 0,
+          whiteByoyomi: 0,
+          blackByoyomiCount: 0,
+          whiteByoyomiCount: 0,
+        );
+
+    testWidgets('Saniye kesirleri hamleler arasında kaybolmaz', (tester) async {
+      // Eski kod her hamlede zamanlayıcıyı sıfırlıyordu: 0,6 + 0,4 sn
+      // düşünen oyuncudan hiç süre düşmüyordu.
+      _setTestScreenSize(tester);
+      await pumpSimple(tester);
+      await pressPlay(tester);
+
+      await tester.pump(const Duration(milliseconds: 600));
+      await tapBlackArea(tester); // siyah 0,6 sn harcadı
+      await tester.pump(const Duration(milliseconds: 300));
+      await tapWhiteArea(tester); // beyaz 0,3 sn harcadı
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Siyah toplam 1,0 sn → 00:09; beyaz 0,3 sn → hâlâ 00:10
+      expect(find.text('00:09'), findsOneWidget);
+      expect(find.text('00:10'), findsOneWidget);
+    });
+
+    testWidgets('Japon byoyomi tazelenince önceki hamlenin kesri taşınmaz', (
+      tester,
+    ) async {
+      _setTestScreenSize(tester);
+      await pumpTimerScreen(
+        tester,
+        timeSystem: TimeSystemIds.byoyomi,
+        blackMainTime: 0,
+        whiteMainTime: 0,
+        blackByoyomi: 10,
+        whiteByoyomi: 10,
+        blackByoyomiCount: 3,
+        whiteByoyomiCount: 3,
+      );
+      await pressPlay(tester);
+
+      await tester.pump(const Duration(milliseconds: 900));
+      await tapBlackArea(tester); // periyot tazelendi, 0,9 sn silinmeli
+      await tapWhiteArea(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // 0,9 taşınsaydı 1,1 sn olur, siyah 00:09'a düşerdi
+      expect(find.text('00:10'), findsNWidgets(2));
+    });
+
+    testWidgets('Süre 0 olduğu anda biter (00:00 fazladan beklemez)', (
+      tester,
+    ) async {
+      _setTestScreenSize(tester);
+      await pumpSimple(tester, main: 2);
+      await pressPlay(tester);
+
+      await elapseSeconds(tester, 2); // eskiden 3. saniyeyi beklerdi
+      expect(find.text('White Won!'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Uygulama askıdayken geçen süre dönüşte düşülür (periyotlar dahil)',
+      (tester) async {
+        // Ekran kilitlenince iOS uygulamayı askıya alır, zamanlayıcı tıklamaz.
+        // Eski kod bu sürede saati donduruyordu.
+        _setTestScreenSize(tester);
+        await pumpTimerScreen(
+          tester,
+          timeSystem: TimeSystemIds.byoyomi,
+          blackMainTime: 10,
+          whiteMainTime: 60,
+          blackByoyomi: 10,
+          whiteByoyomi: 10,
+          blackByoyomiCount: 3,
+          whiteByoyomiCount: 3,
+        );
+        await pressPlay(tester);
+
+        // Saat 35 sn ileri sıçrar (askı süresi), uygulama geri döner.
+        final jumped = clock.now().add(const Duration(seconds: 35));
+        withClock(Clock.fixed(jumped), () {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        });
+        await tester.pump();
+
+        // 10 sn ana süre + 2 tam periyot (2 hak düştü) + 5 sn → 00:05, 1 hak
+        expect(find.text('00:05'), findsOneWidget);
+        expect(
+          find.textContaining('Byoyomi: last period | 10s'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('Oyun akarken ekran açık kalır, durunca/bitince bırakılır', (
+      tester,
+    ) async {
+      _setTestScreenSize(tester);
+      final fake = _FakeWakelock();
+      final original = wakelockPlusPlatformInstance;
+      wakelockPlusPlatformInstance = fake;
+      addTearDown(() => wakelockPlusPlatformInstance = original);
+
+      await pumpSimple(tester, main: 3);
+      expect(fake.isOn, isFalse);
+
+      await pressPlay(tester);
+      expect(fake.isOn, isTrue);
+
+      await pressPause(tester);
+      expect(fake.isOn, isFalse);
+
+      await pressPlay(tester);
+      expect(fake.isOn, isTrue);
+
+      await elapseSeconds(tester, 3); // süre bitti
+      expect(find.text('White Won!'), findsOneWidget);
+      expect(fake.isOn, isFalse);
+    });
+
+    testWidgets('Byoyomi\'ye girerken ve hak düşerken titreşir', (
+      tester,
+    ) async {
+      _setTestScreenSize(tester);
+      final haptics = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'HapticFeedback.vibrate') {
+              haptics.add('${call.arguments}');
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      await pumpTimerScreen(
+        tester,
+        timeSystem: TimeSystemIds.byoyomi,
+        blackMainTime: 2,
+        whiteMainTime: 60,
+        blackByoyomi: 2,
+        whiteByoyomi: 30,
+        blackByoyomiCount: 3,
+        whiteByoyomiCount: 3,
+      );
+      await pressPlay(tester);
+      haptics.clear(); // başlangıç bip'inin titreşim yedeğini dışla
+
+      await elapseSeconds(tester, 2); // ana süre bitti → byoyomi
+      expect(haptics, contains('HapticFeedbackType.heavyImpact'));
+
+      haptics.clear();
+      await elapseSeconds(tester, 2); // periyot doldu → hak düştü
+      expect(haptics, contains('null'), reason: 'güçlü titreşim (vibrate)');
+    });
+  });
+
+  group('⚠️ Görsel uyarılar (v2.3.0)', () {
+    Color? colorOf(WidgetTester tester, String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).style?.color;
+
+    bool isRed(Color? c) => c != null && c.r > 0.6 && c.g < 0.45 && c.b < 0.4;
+
+    testWidgets('Son 10 saniyede sıradaki oyuncunun süresi kırmızılaşır', (
+      tester,
+    ) async {
+      _setTestScreenSize(tester);
+      await pumpTimerScreen(
+        tester,
+        timeSystem: TimeSystemIds.simple,
+        blackMainTime: 12,
+        whiteMainTime: 12,
+        blackByoyomi: 0,
+        whiteByoyomi: 0,
+        blackByoyomiCount: 0,
+        whiteByoyomiCount: 0,
+      );
+      await pressPlay(tester);
+
+      await elapseSeconds(tester, 1); // 00:11
+      expect(isRed(colorOf(tester, 'black_time')), isFalse);
+
+      await elapseSeconds(tester, 1); // 00:10
+      expect(isRed(colorOf(tester, 'black_time')), isTrue);
+      // Sırası olmayan beyaz kırmızı değil
+      expect(isRed(colorOf(tester, 'white_time')), isFalse);
+    });
+
+    testWidgets('Ardından byoyomi gelen ana sürede uyarı yok', (tester) async {
+      _setTestScreenSize(tester);
+      await pumpTimerScreen(
+        tester,
+        timeSystem: TimeSystemIds.byoyomi,
+        blackMainTime: 8,
+        whiteMainTime: 60,
+        blackByoyomi: 30,
+        whiteByoyomi: 30,
+        blackByoyomiCount: 3,
+        whiteByoyomiCount: 3,
+      );
+      await pressPlay(tester);
+      await elapseSeconds(tester, 1); // ana süre 00:07
+      expect(isRed(colorOf(tester, 'black_time')), isFalse);
+    });
+
+    testWidgets('Japon byoyomi son hakta rozet kırmızı', (tester) async {
+      _setTestScreenSize(tester);
+      await pumpTimerScreen(
+        tester,
+        timeSystem: TimeSystemIds.byoyomi,
+        blackMainTime: 0,
+        whiteMainTime: 0,
+        blackByoyomi: 2,
+        whiteByoyomi: 30,
+        blackByoyomiCount: 2,
+        whiteByoyomiCount: 2,
+      );
+      expect(isRed(colorOf(tester, 'black_byo_info')), isFalse);
+
+      await pressPlay(tester);
+      await elapseSeconds(tester, 2); // bir hak düştü → son hak
+      expect(find.textContaining('Byoyomi: last period'), findsOneWidget);
+      expect(isRed(colorOf(tester, 'black_byo_info')), isTrue);
+      expect(isRed(colorOf(tester, 'white_byo_info')), isFalse);
+    });
+  });
+
+  group('⚡ Hazır ayarlar ve son ayarlar (v2.3.0)', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    tearDown(() => SharedPreferences.setMockInitialValues({}));
+
+    Future<void> tapVisible(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Hazır ayara dokununca süreler dolar', (tester) async {
+      _setTestScreenSize(tester);
+      await goToByoyomiSettings(tester);
+
+      expect(find.text('10m + 3×30s'), findsOneWidget);
+      await tapVisible(tester, find.byKey(const ValueKey('preset_0')));
+
+      expect(find.text('00:10:00'), findsOneWidget); // ana süre
+      expect(find.text('00:00:30'), findsOneWidget); // byoyomi
+      expect(find.text('3'), findsOneWidget); // hak
+    });
+
+    testWidgets('Başlat\'tan sonra ayarlar bir sonraki açılışta gelir', (
+      tester,
+    ) async {
+      _setTestScreenSize(tester);
+      await goToByoyomiSettings(tester);
+      expect(find.text('00:15:00'), findsOneWidget); // varsayılan
+
+      await tapVisible(tester, find.byKey(const ValueKey('preset_1')));
+      expect(find.text('00:30:00'), findsOneWidget);
+
+      await tapVisible(tester, find.byType(FilledButton).last); // Başlat
+      expect(find.byKey(const ValueKey('visible_bar')), findsOneWidget);
+
+      // Uygulama yeniden açılır
+      await tester.pumpWidget(const SizedBox());
+      await goToByoyomiSettings(tester);
+      expect(find.text('00:30:00'), findsOneWidget);
+      expect(find.text('00:15:00'), findsNothing);
     });
   });
 }

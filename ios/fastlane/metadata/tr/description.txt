@@ -11,6 +11,9 @@ ZAMAN SİSTEMLERİ
 ÖZELLİKLER
 • Büyük, turnuvaya uygun, kolay okunan ekran
 • Kendi tarafına dokunarak sırayı devret
+• Hızlı Ayar — yaygın kulüp ve turnuva süreleri tek dokunuşla; son ayarların hatırlanır
+• Oyun boyunca ekran açık kalır; uygulama kısa süre arka plana geçse bile saat doğru sayar
+• Son saniyelerde kırmızı uyarı; byo-yomi başladığında ya da bir hak gittiğinde titreşim
 • Her hamlede doğru sıfırlanan byo-yomi (gerçek saat gibi)
 • Siyah ve Beyaz için ayrı ayarlar
 • Son saniyelerde sesli geri sayım
