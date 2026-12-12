@@ -8,6 +8,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gotimer/services/kento_promo.dart';
 import 'package:gotimer/services/timer_settings_store.dart';
 import 'package:gotimer/translate/translate.dart';
 import 'package:gotimer/view/help_page.dart';
@@ -21,6 +22,7 @@ import 'ui/app_dimens.dart';
 import 'ui/app_text_styles.dart';
 import 'ui/app_theme.dart';
 import 'widgets/fantasy_components.dart';
+import 'widgets/kento_promo_widgets.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,7 +37,7 @@ void main() async {
 
 /// Ana ekranda gösterilen sürüm. pubspec.yaml ile aynı olmalı
 /// (test/version_test.dart denetler).
-const kAppVersion = '2.3.0';
+const kAppVersion = '2.3.1';
 
 class TimeSystemIds {
   static const byoyomi = 'byoyomi';
@@ -58,7 +60,8 @@ class GoTimerApp extends StatelessWidget {
           title: 'Go Match Timer',
           debugShowCheckedModeBanner: false,
           theme: AppThemeController.buildMaterialTheme(),
-          home: const WarmTimeSystemScreen(),
+          navigatorObservers: [KentoPromo.routeObserver],
+          home: const KentoPromoHost(child: WarmTimeSystemScreen()),
         );
       },
     );
@@ -352,6 +355,10 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   bool _gameEnded = false;
   String? _winnerKey;
 
+  // Kento dialogu için "oynanmış maç" eşiği (oturum başına bir kez sayılır).
+  int _playedMs = 0;
+  bool _gameRecorded = false;
+
   bool _soundOn = true;
   bool get _isSimple => widget.timeSystem == TimeSystemIds.simple;
   bool get _isFischer => widget.timeSystem == TimeSystemIds.fischer;
@@ -557,6 +564,8 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     _lastSync = now;
     final delta = now.difference(last).inMilliseconds;
     if (delta <= 0) return; // saat geri alındıysa hiçbir şey düşme
+    _playedMs += delta;
+    _maybeRecordPlayedGame();
 
     final black = _isBlackTurn;
     var carry = (black ? _blackCarryMs : _whiteCarryMs) + delta;
@@ -680,6 +689,15 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     if (timedOut) _endGame(black ? 'settingsWhite' : 'settingsBlack');
   }
 
+  void _maybeRecordPlayedGame() {
+    if (_gameRecorded) return;
+    if (_blackMoves + _whiteMoves >= KentoPromo.minMoves ||
+        _playedMs >= KentoPromo.minPlayed.inMilliseconds) {
+      _gameRecorded = true;
+      KentoPromo.recordPlayedGame();
+    }
+  }
+
   void _endGame(String winnerKey) {
     _timer?.cancel();
     _isRunning = false;
@@ -698,6 +716,7 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     setState(() {
       if (_isBlackTurn) {
         _blackMoves++;
+        _maybeRecordPlayedGame();
 
         if (_isFischer) {
           // 🔁 Fischer: her hamlede ana süreye sabit ek süre eklenir (sınırsız)
@@ -720,6 +739,7 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         }
       } else {
         _whiteMoves++;
+        _maybeRecordPlayedGame();
 
         if (_isFischer) {
           // 🔁 Fischer: her hamlede ana süreye sabit ek süre eklenir (sınırsız)

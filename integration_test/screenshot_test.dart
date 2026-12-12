@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:gotimer/services/kento_promo.dart';
 import 'package:gotimer/main.dart';
 import 'package:gotimer/translate/translate.dart';
 import 'package:gotimer/widgets/change_lang_widgets.dart';
@@ -15,6 +16,8 @@ import 'package:gotimer/widgets/change_lang_widgets.dart';
 // Görseller store_screenshots/<dil>/<önek><ad>.png olarak yazılır (gitignore'lu).
 // Başlık bantları ve mağaza boyutları .agent/make_store_screenshots.py ile eklenir.
 void main() {
+  // Kento dialogu her açılışta çıkar; testleri/çekimleri bozmasın.
+  KentoPromo.enabled = false;
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   // Saat ve silikleşme animasyonu gerçek zamanlı aksın (varsayılan politika
   // yalnız pump() ile kare çizer).

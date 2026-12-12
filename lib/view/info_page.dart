@@ -4,6 +4,7 @@ import 'package:gotimer/ui/app_colors.dart';
 import 'package:gotimer/ui/app_dimens.dart';
 import 'package:gotimer/ui/app_text_styles.dart';
 import 'package:gotimer/widgets/fantasy_components.dart';
+import 'package:gotimer/widgets/kento_promo_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Future<void> _launchExternal(String url) async {
@@ -117,6 +118,9 @@ class InfoButton extends StatelessWidget {
                   name: 'Eskişehir Go Oyuncuları Derneği',
                   url: 'https://www.instagram.com/eskisehirgooyunculari/',
                 ),
+
+                const SizedBox(height: AppDimens.gap16),
+                KentoInfoSection(languageCode: languageCode),
               ],
             ),
           ),

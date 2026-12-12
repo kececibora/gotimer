@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:clock/clock.dart';
+import 'package:gotimer/services/kento_promo.dart';
 import 'package:gotimer/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -208,6 +209,8 @@ Future<void> tapBlackArea(WidgetTester tester) async {
 }
 
 void main() {
+  // Kento dialogu her açılışta çıkar; testleri/çekimleri bozmasın.
+  KentoPromo.enabled = false;
   // SystemSound.play test ortamında patlamasın
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();

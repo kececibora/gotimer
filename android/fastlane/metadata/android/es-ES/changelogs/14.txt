@@ -1,0 +1,7 @@
+Novedades de la 2.3
+• Ajuste rápido: los tiempos habituales de club y torneo con un toque
+• Se recuerdan tus últimos ajustes para cada sistema
+• La pantalla permanece encendida durante la partida
+• Reloj más exacto, aunque la app pase un momento a segundo plano
+• Los periodos de byo-yomi duran ahora exactamente lo configurado
+• Aviso rojo en los últimos 10 segundos, vibración al empezar el byo-yomi y al gastar un periodo, indicador de «último periodo»

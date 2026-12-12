@@ -3,7 +3,7 @@ description: "Go Match Timer — Go/Baduk oyuncuları için tasarlanmış, Byoyo
 
 publish_to: "none"
 
-version: 2.3.0+13
+version: 2.3.1+14
 environment:
   sdk: ^3.10.3
 
@@ -54,6 +54,7 @@ flutter:
     - assets/background/
     - assets/textures/
     - assets/sounds/beep.wav
+    - assets/promo/kento_icon.png
 
   fonts:
     - family: Cinzel

@@ -1,0 +1,1 @@
+On launch and after a completed game, the app shows a dismissible dialog (with a "Don't show today" option) promoting Kento, another app by the same developer; the About screen also links to it. No ad networks or tracking are used.

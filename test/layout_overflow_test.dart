@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gotimer/services/kento_promo.dart';
 import 'package:gotimer/main.dart';
 
 /// Regresyon: küçük ekranlarda / büyük sistem yazı tipinde hiçbir ekran
@@ -79,6 +80,8 @@ void _expectReachable(WidgetTester tester, Finder button, String label) {
 }
 
 void main() {
+  // Kento dialogu her açılışta çıkar; testleri/çekimleri bozmasın.
+  KentoPromo.enabled = false;
   for (final size in _sizes) {
     for (final scale in _scales) {
       final tag = '${size.width.toInt()}x${size.height.toInt()} @${scale}x';
